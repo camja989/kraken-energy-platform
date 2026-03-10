@@ -1,0 +1,136 @@
+{% extends "mysite/base.html" %}
+{% block title %}Dashboard — Kraken Energy{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0">Welcome back, {{ user.first_name|default:user.username }}</h4>
+  <a href="{% url 'dashboard:submit_reading' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-circle me-1"></i>Submit Reading
+  </a>
+</div>
+
+<!-- KPI cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card p-3">
+      <div class="text-muted small">Active Meters</div>
+      <div class="fs-2 fw-bold">{{ meters.count }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3">
+      <div class="text-muted small">Outstanding Balance</div>
+      <div class="fs-2 fw-bold text-danger">${{ outstanding_amount|floatformat:2 }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3">
+      <div class="text-muted small">Recent Readings</div>
+      <div class="fs-2 fw-bold">{{ recent_readings.count }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3">
+      <div class="text-muted small">Bills Issued</div>
+      <div class="fs-2 fw-bold">{{ recent_bills.count }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Usage chart -->
+<div class="card p-3 mb-4">
+  <h6 class="mb-3">Monthly Energy Usage (kWh)</h6>
+  <canvas id="usageChart" height="80"></canvas>
+</div>
+
+<!-- Recent readings table -->
+<div class="card p-3 mb-4">
+  <h6 class="mb-3">Recent Readings</h6>
+  {% if recent_readings %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Meter</th><th>Value (kWh)</th><th>Read at</th><th>Source</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for r in recent_readings %}
+        <tr>
+          <td><code>{{ r.meter.mpan_mprn }}</code></td>
+          <td>{{ r.reading_value }}</td>
+          <td>{{ r.read_at|date:"d M Y H:i" }}</td>
+          <td>{{ r.get_source_display }}</td>
+          <td>
+            {% if r.status == 'VALIDATED' %}<span class="badge bg-success">Validated</span>
+            {% elif r.status == 'PENDING' %}<span class="badge bg-warning text-dark">Pending</span>
+            {% elif r.status == 'REJECTED' %}<span class="badge bg-danger">Rejected</span>
+            {% else %}<span class="badge bg-secondary">{{ r.get_status_display }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="text-muted mb-0">No readings yet. <a href="{% url 'dashboard:submit_reading' %}">Submit your first reading.</a></p>
+  {% endif %}
+</div>
+
+<!-- Recent bills -->
+{% if recent_bills %}
+<div class="card p-3">
+  <h6 class="mb-3">Recent Bills</h6>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>#</th><th>Period</th><th>Amount</th><th>Due</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for bill in recent_bills %}
+        <tr>
+          <td>#{{ bill.pk }}</td>
+          <td>{{ bill.period_start|date:"d M" }} – {{ bill.period_end|date:"d M Y" }}</td>
+          <td class="fw-semibold">{{ bill.currency }} {{ bill.total_amount }}</td>
+          <td>{{ bill.due_date|date:"d M Y"|default:"–" }}</td>
+          <td>
+            {% if bill.status == 'PAID' %}<span class="badge bg-success">Paid</span>
+            {% elif bill.status == 'OVERDUE' %}<span class="badge bg-danger">Overdue</span>
+            {% elif bill.status == 'ISSUED' %}<span class="badge bg-primary">Issued</span>
+            {% else %}<span class="badge bg-secondary">Pending</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <a href="{% url 'dashboard:bills' %}" class="btn btn-link btn-sm mt-2 p-0">View all bills &rarr;</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  const raw = {{ monthly_usage|default:"[]"|safe }};
+  const labels = [...new Set(raw.map(d => d.month ? d.month.slice(0,7) : ''))].sort();
+  const elec = labels.map(m => {
+    const row = raw.find(d => d.month && d.month.startsWith(m) && d.meter__fuel_type === 'ELEC');
+    return row ? parseFloat(row.total) : 0;
+  });
+  const gas = labels.map(m => {
+    const row = raw.find(d => d.month && d.month.startsWith(m) && d.meter__fuel_type === 'GAS');
+    return row ? parseFloat(row.total) : 0;
+  });
+  new Chart(document.getElementById('usageChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Electricity (kWh)', data: elec, backgroundColor: '#4b2d83' },
+        { label: 'Gas (kWh)', data: gas, backgroundColor: '#00b4b1' },
+      ]
+    },
+    options: { plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+  });
+})();
+</script>
+{% endblock %}

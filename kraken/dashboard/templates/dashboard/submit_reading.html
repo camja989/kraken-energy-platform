@@ -1,0 +1,43 @@
+{% extends "mysite/base.html" %}
+{% block title %}Submit Reading — Kraken Energy{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <h4 class="mb-4">Submit a Meter Reading</h4>
+    <div class="card p-4">
+      <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}
+              <div class="text-danger small mt-1">{{ field.errors|join:", " }}</div>
+            {% endif %}
+            {% if field.help_text %}
+              <div class="form-text">{{ field.help_text }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary w-100">
+          <i class="bi bi-send me-2"></i>Submit Reading
+        </button>
+      </form>
+    </div>
+    <p class="text-muted small mt-3">
+      Readings are validated asynchronously. You'll see the status update in your
+      <a href="{% url 'dashboard:index' %}">dashboard</a> within seconds.
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  // Apply Bootstrap classes to all form inputs dynamically
+  document.querySelectorAll('input, select, textarea').forEach(el => {
+    el.classList.add('form-control');
+  });
+</script>
+{% endblock %}

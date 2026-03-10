@@ -1,0 +1,39 @@
+{% extends "mysite/base.html" %}
+{% block title %}Bills — Kraken Energy{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="mb-0">Your Bills</h4>
+  <span class="text-muted small">Total paid: <strong>${{ total_paid|floatformat:2 }}</strong></span>
+</div>
+{% if bills %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>#</th><th>Meter</th><th>Period</th><th>Amount</th><th>Due Date</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for bill in bills %}
+        <tr>
+          <td>#{{ bill.pk }}</td>
+          <td><code>{{ bill.meter.mpan_mprn }}</code><br><small class="text-muted">{{ bill.meter.get_fuel_type_display }}</small></td>
+          <td>{{ bill.period_start|date:"d M Y" }}<br><small class="text-muted">to {{ bill.period_end|date:"d M Y" }}</small></td>
+          <td class="fw-semibold">{{ bill.currency }} {{ bill.total_amount }}</td>
+          <td>{{ bill.due_date|date:"d M Y"|default:"–" }}</td>
+          <td>
+            {% if bill.status == 'PAID' %}<span class="badge bg-success">Paid</span>
+            {% elif bill.status == 'OVERDUE' %}<span class="badge bg-danger">Overdue</span>
+            {% elif bill.status == 'ISSUED' %}<span class="badge bg-primary">Issued</span>
+            {% else %}<span class="badge bg-secondary">Pending</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+  <div class="alert alert-info">No bills yet. Bills are generated automatically at the end of each month.</div>
+{% endif %}
+{% endblock %}

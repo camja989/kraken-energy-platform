@@ -1,0 +1,67 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: kraken_energy
+      POSTGRES_USER: kraken
+      POSTGRES_PASSWORD: kraken_local
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  web:
+    build: .
+    command: python kraken/manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgres://kraken:kraken_local@db:5432/kraken_energy
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: local-dev-secret-key-change-in-production
+      DEBUG: "True"
+    depends_on:
+      - db
+      - redis
+
+  celery_worker:
+    build: .
+    command: celery -A mysite worker --loglevel=info --concurrency=4
+    working_dir: /app/kraken
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: postgres://kraken:kraken_local@db:5432/kraken_energy
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: local-dev-secret-key-change-in-production
+      DEBUG: "True"
+    depends_on:
+      - db
+      - redis
+
+  celery_beat:
+    build: .
+    command: celery -A mysite beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    working_dir: /app/kraken
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: postgres://kraken:kraken_local@db:5432/kraken_energy
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: local-dev-secret-key-change-in-production
+      DEBUG: "True"
+    depends_on:
+      - db
+      - redis
+
+volumes:
+  postgres_data:
